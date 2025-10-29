@@ -12,6 +12,9 @@ class TasksListPage extends ConsumerStatefulWidget {
 }
 
 class _TasksListPageState extends ConsumerState<TasksListPage> {
+  final TextEditingController _searchController = TextEditingController();
+  bool _isSearching = false;
+
   @override
   void initState() {
     super.initState();
@@ -27,8 +30,31 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Task Manager'),
+        title: _isSearching
+            ? TextField(
+                controller: _searchController,
+                decoration: const InputDecoration(
+                  hintText: 'Search tasks...',
+                  border: InputBorder.none,
+                ),
+                onChanged: (query) {
+                  setState(() {}); // Rebuild the widget on query change
+                },
+              )
+            : const Text('Task Manager'),
         actions: [
+          IconButton(
+            icon: Icon(_isSearching ? Icons.close : Icons.search),
+            onPressed: () {
+              setState(() {
+                _isSearching = !_isSearching;
+                if (!_isSearching) {
+                  _searchController.clear();
+                  setState(() {});
+                }
+              });
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.add),
             onPressed: () {
@@ -45,15 +71,22 @@ class _TasksListPageState extends ConsumerState<TasksListPage> {
       ),
       body: tasksState.when(
         data: (tasks) {
-          if (tasks.isEmpty) {
+          final searchQuery = _searchController.text.toLowerCase();
+          final filteredTasks = tasks.where((task) {
+            final title = task.title?.toLowerCase() ?? '';
+            final description = task.description?.toLowerCase() ?? '';
+            return title.contains(searchQuery) || description.contains(searchQuery);
+          }).toList();
+
+          if (filteredTasks.isEmpty) {
             return const Center(
-              child: Text('No tasks yet. Create one!'),
+              child: Text('No tasks found.'),
             );
           }
           return ListView.builder(
-            itemCount: tasks.length,
+            itemCount: filteredTasks.length,
             itemBuilder: (context, index) {
-              final task = tasks[index];
+              final task = filteredTasks[index];
               return Dismissible(
                 key: ValueKey(task.id), // Unique key for Dismissible
                 background: Container(
